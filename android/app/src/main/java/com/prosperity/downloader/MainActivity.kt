@@ -143,12 +143,18 @@ private fun ProsperityDownloaderScreen() {
                                 val raw = withContext(Dispatchers.IO) {
                                     api.optionChain(session!!, accessToken.trim(), if (index == "NIFTY") "NIFTY" else "SENSEX", exchange(), expiry, 50)
                                 }
-                                val atm = raw.firstOrNull { it.optionType == "CE" && it.strike > 0 }?.strike
-                                    ?: raw.firstOrNull { it.strike > 0 }?.strike
-                                    ?: 0.0
-                                val calls = raw.filter { it.strike > 0 }.map { it.strike }.distinct().sorted()
-                                val nearestAtm = calls.minByOrNull { kotlin.math.abs(it - atm) } ?: atm
-                                val selectedStrikes = calls.sortedBy { kotlin.math.abs(it - nearestAtm) }.take(strikeRange * 2 + 1).toSet()
+                                val atm = raw.firstOrNull { it.moneyness.equals("ATM", ignoreCase = true) }?.strike
+                                    ?: raw.filter { it.strike > 0 }.map { it.strike }.distinct().sorted().let { list ->
+                                        if (list.isEmpty()) 0.0 else list[list.size / 2]
+                                    }
+                                val strikes = raw.filter { it.strike > 0 }.map { it.strike }.distinct().sorted()
+                                val atmIndex = strikes.indexOfFirst { it == atm }.let { found ->
+                                    if (found >= 0) found else strikes.indices.minByOrNull { kotlin.math.abs(strikes[it] - atm) } ?: 0
+                                }
+                                val selectedStrikes = strikes.subList(
+                                    (atmIndex - strikeRange).coerceAtLeast(0),
+                                    (atmIndex + strikeRange + 1).coerceAtMost(strikes.size)
+                                ).toSet()
                                 contracts = raw.filter { it.strike in selectedStrikes && (side == "Both" || it.optionType == side) }
                                     .sortedWith(compareBy<OptionContract> { it.strike }.thenBy { it.optionType })
                                 status = "Loaded ${contracts.size} option contracts. Verify ATM and strike coverage before relying on the result."
