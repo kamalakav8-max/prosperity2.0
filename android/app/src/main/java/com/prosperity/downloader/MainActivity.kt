@@ -285,7 +285,7 @@ private fun ProsperityDownloaderScreen() {
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             }
-            Text("Live tick streaming and Excel XLSX export are the next implementation steps. This app does not place orders.", style = MaterialTheme.typography.bodySmall)
+            Text("Live ticks can be captured and exported to CSV during this session. Native XLSX export, persistent tick recording and background reconnection are not implemented yet. No orders are placed.", style = MaterialTheme.typography.bodySmall)
         }
     }
 }
