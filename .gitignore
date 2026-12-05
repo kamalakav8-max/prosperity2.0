@@ -1,0 +1,9 @@
+# Local credentials and generated trading metadata
+.env
+.env.*
+bridge/.env
+bridge/.env.*
+bridge/levels.json
+bridge/option_tokens.json
+bridge/__pycache__/
+bridge/.venv/
