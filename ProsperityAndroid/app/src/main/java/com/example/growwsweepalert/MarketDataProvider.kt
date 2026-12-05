@@ -23,14 +23,14 @@ enum class ConnectionState { DISCONNECTED, CONNECTING, CONNECTED, ERROR }
 
 class NotConnectedProvider : MarketDataProvider {
     override suspend fun loadOptionChain(underlying: String): OptionChainSnapshot =
-        throw IllegalStateException("Authorized 915/Groww option-chain provider is not configured.")
+        throw IllegalStateException("Authorized Kotak Neo option-chain provider is not configured.")
     override suspend fun loadSpotIndices(): List<SpotInstrument> =
-        throw IllegalStateException("Authorized spot-index provider is not configured.")
+        throw IllegalStateException("Authorized Kotak Neo spot-index provider is not configured.")
     override suspend fun subscribeOptions(contracts: List<OptionContract>, listener: MarketDataListener) {
-        listener.onConnectionState(ConnectionState.ERROR, "Live option data adapter is not configured.")
+        listener.onConnectionState(ConnectionState.ERROR, "Kotak Neo live option data adapter is not configured.")
     }
     override suspend fun subscribeSpot(instruments: List<SpotInstrument>, listener: MarketDataListener) {
-        listener.onConnectionState(ConnectionState.ERROR, "Live spot data adapter is not configured.")
+        listener.onConnectionState(ConnectionState.ERROR, "Kotak Neo live spot data adapter is not configured.")
     }
     override suspend fun unsubscribe() = Unit
 }
