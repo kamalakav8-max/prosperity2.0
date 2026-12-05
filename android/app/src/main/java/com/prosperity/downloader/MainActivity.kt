@@ -210,6 +210,16 @@ private fun ProsperityDownloaderScreen() {
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Disconnect live feed") }
                     liveTicks.entries.take(15).forEach { (symbol, ltp) -> Text("$symbol  ₹$ltp") }
+                    if (liveHistory.isNotEmpty()) {
+                        Text("Captured live ticks: ${liveHistory.size}")
+                        OutlinedButton(onClick = {
+                            val csv = buildString {
+                                appendLine("symbol,token,ltp")
+                                liveHistory.forEach { tick -> appendLine(listOf(tick.symbol, tick.token, tick.ltp.toString()).joinToString(",") { csvCell(it) }) }
+                            }
+                            startSaveCsv("prosperity_live_option_ticks.csv", csv)
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Export captured live ticks CSV") }
+                    }
                     if (liveTicks.isEmpty()) Text("Live prices will appear here after the WebSocket authenticates and ticks arrive.", style = MaterialTheme.typography.bodySmall)
                 }
             }
