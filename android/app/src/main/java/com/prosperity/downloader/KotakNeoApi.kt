@@ -10,7 +10,7 @@ import org.json.JSONArray
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-data class NeoSession(val baseUrl: String, val sessionToken: String, val sessionSid: String)
+data class NeoSession(val baseUrl: String, val sessionToken: String, val sessionSid: String, val feedUrl: String)
 data class OptionContract(val neoSymbol: String, val tradingSymbol: String, val optionType: String, val strike: Double, val moneyness: String, val ltp: Double, val high: Double, val low: Double)
 
 class KotakNeoApi {
@@ -65,7 +65,8 @@ class KotakNeoApi {
         return NeoSession(
             baseUrl = second.getString("baseUrl").trimEnd('/'),
             sessionToken = second.getString("token"),
-            sessionSid = second.optString("sid", second.optString("Sid"))
+            sessionSid = second.optString("sid", second.optString("Sid")),
+            feedUrl = second.optString("feedUrl")
         )
     }
 
