@@ -11,12 +11,12 @@ import time
 import urllib.request
 from pathlib import Path
 
-CANDLE_MS = 5 * 60 * 1000
+CANDLE_MS = 5 * 60 * 1000\nCANDLE_30M_MS = 30 * 60 * 1000
 ROOT = Path(__file__).resolve().parent
 LEVELS_FILE = ROOT / "levels.json"
 BRIDGE_URL = os.getenv("PROSPERITY_BRIDGE_URL", "http://127.0.0.1:8765").rstrip("/")
 BRIDGE_TOKEN = os.getenv("PROSPERITY_BRIDGE_TOKEN", "")
-CHAIN_COUNT = int(os.getenv("KOTAK_CHAIN_COUNT", "10"))
+CHAIN_COUNT = int(os.getenv("KOTAK_CHAIN_COUNT", "20"))
 FLUSH_SECONDS = float(os.getenv("PROSPERITY_FLUSH_SECONDS", "1.0"))
 
 
@@ -109,12 +109,12 @@ def chain_rows(client, underlying: str, exchange: str):
 
 
 class CandleBuilder:
-    """Build completed 5-minute candles from live ticks; never emits partial candles."""
+    """Build completed interval candles from live ticks; never emits partial candles."""
     def __init__(self):
         self.current = {}
 
     def update(self, symbol: str, ts_ms: int, price: float):
-        bucket = (ts_ms // CANDLE_MS) * CANDLE_MS
+        bucket = (ts_ms // self.interval_ms) * self.interval_ms
         old = self.current.get(symbol)
         completed = None
         if old and old["bucket"] != bucket:
@@ -160,7 +160,7 @@ async def stream_market(client, subscriptions, levels_config):
     metadata = {(x["segment"], x["token"]): x for x in subscriptions}
     latest: dict[str, dict] = {}
     pending_candles: list[dict] = []
-    candle_builder = CandleBuilder()
+    candle_builder = CandleBuilder(CANDLE_MS)\n    candle_30m_builder = CandleBuilder(CANDLE_30M_MS)
 
     def levels_for(symbol: str, underlying: str) -> dict:
         # Never apply index-price levels to an option premium.
@@ -174,7 +174,7 @@ async def stream_market(client, subscriptions, levels_config):
         await ws.subscribe_index(index_tokens)
         await ws.subscribe_scrips(option_tokens)
         print(f"Live feed connected: 2 indices + {len(option_tokens)} option contracts.")
-        print("Completed 5-minute candles are built locally. No order endpoints are called.")
+        print("Completed 5-minute and 30-minute candles are built independently for every subscribed contract. No order endpoints are called.")
 
         async def flush_loop():
             while True:
@@ -216,7 +216,7 @@ async def stream_market(client, subscriptions, levels_config):
                 stamp = int(time.time() * 1000)
                 record = {
                     "type": instrument_type, "underlying": underlying,
-                    "symbol": symbol, "ltp": price, "timestamp": stamp,
+                    "symbol": symbol, "ltp": price, "timestamp": stamp,\n                    "expiry": meta.get("expiry") if meta else None,
                     "levels": levels_for(symbol, underlying),
                 }
                 if side:
