@@ -11,7 +11,8 @@ import time
 import urllib.request
 from pathlib import Path
 
-CANDLE_MS = 5 * 60 * 1000\nCANDLE_30M_MS = 30 * 60 * 1000
+CANDLE_MS = 5 * 60 * 1000
+CANDLE_30M_MS = 30 * 60 * 1000
 ROOT = Path(__file__).resolve().parent
 LEVELS_FILE = ROOT / "levels.json"
 BRIDGE_URL = os.getenv("PROSPERITY_BRIDGE_URL", "http://127.0.0.1:8765").rstrip("/")
@@ -110,7 +111,8 @@ def chain_rows(client, underlying: str, exchange: str):
 
 class CandleBuilder:
     """Build completed interval candles from live ticks; never emits partial candles."""
-    def __init__(self):
+    def __init__(self, interval_ms: int = CANDLE_MS):
+        self.interval_ms = interval_ms
         self.current = {}
 
     def update(self, symbol: str, ts_ms: int, price: float):
@@ -160,7 +162,8 @@ async def stream_market(client, subscriptions, levels_config):
     metadata = {(x["segment"], x["token"]): x for x in subscriptions}
     latest: dict[str, dict] = {}
     pending_candles: list[dict] = []
-    candle_builder = CandleBuilder(CANDLE_MS)\n    candle_30m_builder = CandleBuilder(CANDLE_30M_MS)
+    candle_builder = CandleBuilder(CANDLE_MS)
+    candle_30m_builder = CandleBuilder(CANDLE_30M_MS)
 
     def levels_for(symbol: str, underlying: str) -> dict:
         # Never apply index-price levels to an option premium.
@@ -216,7 +219,8 @@ async def stream_market(client, subscriptions, levels_config):
                 stamp = int(time.time() * 1000)
                 record = {
                     "type": instrument_type, "underlying": underlying,
-                    "symbol": symbol, "ltp": price, "timestamp": stamp,\n                    "expiry": meta.get("expiry") if meta else None,
+                    "symbol": symbol, "ltp": price, "timestamp": stamp,
+                    "expiry": meta.get("expiry") if meta else None,
                     "levels": levels_for(symbol, underlying),
                 }
                 if side:
@@ -231,6 +235,13 @@ async def stream_market(client, subscriptions, levels_config):
                     candle_record["timeframe"] = "5m"
                     candle_record["candle"] = completed
                     pending_candles.append(candle_record)
+
+                completed_30m = candle_30m_builder.update(symbol, stamp, price)
+                if completed_30m:
+                    candle_record_30m = dict(record)
+                    candle_record_30m["timeframe"] = "30m"
+                    candle_record_30m["candle"] = completed_30m
+                    pending_candles.append(candle_record_30m)
         finally:
             flusher.cancel()
             try:
@@ -277,4 +288,5 @@ if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
-        print("\nProsperity Kotak adapter stopped.")
+        print("
+Prosperity Kotak adapter stopped.")
