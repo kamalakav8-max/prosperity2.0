@@ -72,13 +72,15 @@ Install its dependency and discover the exact tools and input schemas published 
 
 ```powershell
 python -m pip install -r .\\requirements.txt
-python .\\nse_bhavcopy.py --list-tools
+python .\
+se_bhavcopy.py --list-tools
 ```
 
 Then call a discovered tool using its exact name and schema:
 
 ```powershell
-python .\\nse_bhavcopy.py --tool TOOL_NAME --args-json '{}'
+python .\
+se_bhavcopy.py --tool TOOL_NAME --args-json '{}'
 ```
 
 Replace `TOOL_NAME` and the JSON object with the tool name and required arguments shown by `--list-tools`. The client deliberately does not guess NSE tool names or parameters.
@@ -123,7 +125,8 @@ After starting `receiver.py` in one PowerShell window, open a second PowerShell 
 ```powershell
 $env:PROSPERITY_BRIDGE_TOKEN = "the-same-long-random-secret"
 $env:PROSPERITY_BRIDGE_URL = "http://192.168.1.10:8765"
-python .\nse_cm_poller.py
+python .
+se_cm_poller.py
 ```
 
 Replace `192.168.1.10` with your actual Windows IPv4 address. The poller discovers the published CM Market tools, calls `cm_get_data_status` and `nse_get_market_movers` for NIFTY, and publishes the result to the authenticated bridge. It polls at least once every 60 seconds; NSE's own mover cache refreshes about every five minutes.
@@ -147,4 +150,10 @@ python -m http.server 8000 --bind 0.0.0.0
 4. On your phone or PC connected to the same Wi-Fi, open `http://WINDOWS-PC-IP:8000`.
 
 Use the same Windows PC IP with port 8765 in Prosperity's NSE bridge URL. Keep both ports restricted to your trusted private home network; do not port-forward them to the internet.
-\n\n## 30-minute CE/PE candles\n\nThe Kotak Neo adapter builds separate 30-minute OHLC candles from live ticks for every subscribed option contract. Each CE and PE strike has its own independent candle builder. The dashboard displays only completed 30-minute option candles and stores received candles in that browser's local storage. No historical backfill is implied: candles start accumulating after the adapter starts and a candle is emitted when a tick arrives in the next 30-minute bucket.\n\n`KOTAK_CHAIN_COUNT` controls the option-chain count requested from Kotak Neo (default 20 in this project); it is not a guarantee that the broker returns a specific number of strikes on each side. Check the printed subscribed contract list at startup.\n
+
+
+## 30-minute CE/PE candles
+
+The Kotak Neo adapter builds separate 30-minute OHLC candles from live ticks for every subscribed option contract. Each CE and PE strike has its own independent candle builder. The dashboard displays only completed 30-minute option candles and stores received candles in that browser's local storage. No historical backfill is implied: candles start accumulating after the adapter starts and a candle is emitted when a tick arrives in the next 30-minute bucket.
+
+`KOTAK_CHAIN_COUNT` controls the option-chain count requested from Kotak Neo (default 20 in this project); it is not a guarantee that the broker returns a specific number of strikes on each side. Check the printed subscribed contract list at startup.
