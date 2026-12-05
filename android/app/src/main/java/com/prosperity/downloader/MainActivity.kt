@@ -136,6 +136,19 @@ private fun ProsperityDownloaderScreen() {
                         listOf("CE", "PE", "Both").forEach { FilterChip(side == it, { side = it }, label = { Text(it) }) }
                     }
                     Text("Expiry")
+                    OutlinedButton(enabled = session != null && !busy, onClick = {
+                        busy = true
+                        scope.launch {
+                            try {
+                                val current = session!!
+                                val loaded = withContext(Dispatchers.IO) { api.expiries(current, accessToken.trim(), if (index == "NIFTY") "NIFTY" else "SENSEX", exchange()) }
+                                expiries = loaded
+                                expiry = loaded.firstOrNull().orEmpty()
+                                status = "Loaded " + loaded.size + " expiry dates for " + index + "."
+                            } catch (e: Exception) { status = "Expiry lookup failed: ${e.message}" }
+                            finally { busy = false }
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Refresh expiry list") }
                     if (expiries.isEmpty()) Text("Connect first to load available expiries.", style = MaterialTheme.typography.bodySmall)
                     else expiries.forEach { date -> FilterChip(expiry == date, { expiry = date }, label = { Text(date) }) }
                     Button(enabled = session != null && expiry.isNotBlank() && !busy, onClick = {
