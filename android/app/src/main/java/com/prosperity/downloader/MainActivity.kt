@@ -14,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -87,11 +88,11 @@ private fun ProsperityDownloaderScreen() {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("1. Kotak Neo connection", style = MaterialTheme.typography.titleMedium)
-                    OutlinedTextField(accessToken, { accessToken = it }, label = { Text("API access token / Consumer Key") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(accessToken, { accessToken = it }, label = { Text("API access token / Consumer Key") }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation())
                     OutlinedTextField(mobile, { mobile = it }, label = { Text("Registered mobile (+91...)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(ucc, { ucc = it }, label = { Text("UCC / Client code") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(totp, { totp = it }, label = { Text("Current 6-digit TOTP") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(mpin, { mpin = it }, label = { Text("6-digit MPIN") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(totp, { totp = it }, label = { Text("Current 6-digit TOTP") }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation())
+                    OutlinedTextField(mpin, { mpin = it }, label = { Text("6-digit MPIN") }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation())
                     Text("Credentials and session tokens are not written to GitHub or saved by this first version.", style = MaterialTheme.typography.bodySmall)
                     Button(
                         enabled = !busy && accessToken.isNotBlank() && mobile.isNotBlank() && ucc.isNotBlank() && totp.length == 6 && mpin.length == 6,
