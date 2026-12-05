@@ -11,7 +11,8 @@ Browser-based market monitoring app. This repository hosts the standalone Prospe
 - Browser notification support and demo signal.
 - Authorized secure WebSocket feed adapter; no order execution.
 - Official Kotak Neo Python SDK adapter for NIFTY, SENSEX and option-chain streaming.
-- Windows-to-Android private-LAN bridge with independently built completed 5-minute and 30-minute candles for each subscribed index and CE/PE contract.\n- 30-minute option candle dashboard showing contract, expiry, strike, side, timestamp and OHLC; received history is retained in browser storage.
+- Windows-to-Android private-LAN bridge with independently built completed 5-minute and 30-minute candles for each subscribed index and CE/PE contract.
+- 30-minute option candle dashboard showing contract, expiry, strike, side, timestamp and OHLC; received history is retained in browser storage.
 - Private local levels configuration and signal-only alerts.
 
 See [Kotak Neo setup instructions](bridge/KOTAK_SETUP.md).
