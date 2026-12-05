@@ -60,6 +60,7 @@ private fun ProsperityDownloaderScreen() {
     var csvToSave by remember { mutableStateOf<String?>(null) }
     var marketSocket by remember { mutableStateOf<KotakMarketSocket?>(null) }
     var liveTicks by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
+    var liveHistory by remember { mutableStateOf(emptyList<LiveTick>()) }
 
     val saveCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) {
@@ -187,6 +188,7 @@ private fun ProsperityDownloaderScreen() {
                         onClick = {
                             marketSocket?.close()
                             liveTicks = emptyMap()
+                            liveHistory = emptyList()
                             val currentSession = session
                             if (currentSession != null) {
                                 marketSocket = KotakMarketSocket(
@@ -196,7 +198,7 @@ private fun ProsperityDownloaderScreen() {
                                     exchange = exchange(),
                                     contracts = contracts,
                                     onStatus = { message -> scope.launch { status = message } },
-                                    onTick = { tick -> scope.launch { liveTicks = liveTicks + (tick.symbol to tick.ltp) } }
+                                    onTick = { tick -> scope.launch { liveTicks = liveTicks + (tick.symbol to tick.ltp); liveHistory = (liveHistory + tick).takeLast(50000) } }
                                 ).also { it.connect() }
                             }
                         },
