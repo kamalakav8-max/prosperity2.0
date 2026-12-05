@@ -21,7 +21,7 @@ class KotakMarketSocket(
     private val sessionSid: String,
     private val feedUrl: String,
     private val exchange: String,
-    contracts: List<OptionContract>,
+    private val contracts: List<OptionContract>,
     private val onStatus: (String) -> Unit,
     private val onTick: (LiveTick) -> Unit
 ) {
