@@ -6,6 +6,7 @@ on:
     paths:
       - "index.html"
       - "README.md"
+      - "portal/**"
       - ".github/workflows/prosperity-pages.yml"
   workflow_dispatch:
 
@@ -38,6 +39,8 @@ jobs:
         run: |
           mkdir dist
           cp index.html README.md dist/
+          mkdir -p dist/portal
+          cp -R portal/. dist/portal/
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
         with:
