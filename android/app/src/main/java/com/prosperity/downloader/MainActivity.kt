@@ -58,6 +58,8 @@ private fun ProsperityDownloaderScreen() {
     var busy by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf("") }
     var csvToSave by remember { mutableStateOf<String?>(null) }
+    var marketSocket by remember { mutableStateOf<KotakMarketSocket?>(null) }
+    var liveTicks by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
 
     val saveCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) {
@@ -179,7 +181,40 @@ private fun ProsperityDownloaderScreen() {
 
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("3. Historical candle download", style = MaterialTheme.typography.titleMedium)
+                    Text("3. Live option prices", style = MaterialTheme.typography.titleMedium)
+                    OutlinedButton(
+                        enabled = session != null && contracts.isNotEmpty(),
+                        onClick = {
+                            marketSocket?.close()
+                            liveTicks = emptyMap()
+                            val currentSession = session
+                            if (currentSession != null) {
+                                marketSocket = KotakMarketSocket(
+                                    ucc = ucc.trim(),
+                                    sessionSid = currentSession.sessionSid,
+                                    feedUrl = currentSession.feedUrl,
+                                    exchange = exchange(),
+                                    contracts = contracts,
+                                    onStatus = { message -> scope.launch { status = message } },
+                                    onTick = { tick -> scope.launch { liveTicks = liveTicks + (tick.symbol to tick.ltp) } }
+                                ).also { it.connect() }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Connect live option feed") }
+                    OutlinedButton(
+                        enabled = marketSocket != null,
+                        onClick = { marketSocket?.close(); marketSocket = null; status = "Live feed disconnected." },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Disconnect live feed") }
+                    liveTicks.entries.take(15).forEach { (symbol, ltp) -> Text("$symbol  ₹$ltp") }
+                    if (liveTicks.isEmpty()) Text("Live prices will appear here after the WebSocket authenticates and ticks arrive.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("4. Historical candle download", style = MaterialTheme.typography.titleMedium)
                     OutlinedTextField(fromDate, { fromDate = it }, label = { Text("From date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(toDate, { toDate = it }, label = { Text("To date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
