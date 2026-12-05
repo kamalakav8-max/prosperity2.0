@@ -82,7 +82,7 @@ private fun ProsperityDownloaderScreen() {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("PROSPERITY", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Text("Option Data Downloader", style = MaterialTheme.typography.headlineMedium)
-            Text("Kotak Neo • NIFTY / SENSEX • Historical + Live-ready", style = MaterialTheme.typography.bodyMedium)
+            Text("Kotak Neo • NIFTY / SENSEX • Historical + Live", style = MaterialTheme.typography.bodyMedium)
 
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -157,7 +157,7 @@ private fun ProsperityDownloaderScreen() {
                         scope.launch {
                             try {
                                 val raw = withContext(Dispatchers.IO) {
-                                    api.optionChain(session!!, accessToken.trim(), if (index == "NIFTY") "NIFTY" else "SENSEX", exchange(), expiry, 50)
+                                    api.optionChain(session!!, accessToken.trim(), if (index == "NIFTY") "NIFTY" else "SENSEX", exchange(), expiry, ((strikeRange * 2 + 10) / 10) * 10)
                                 }
                                 val atm = raw.firstOrNull { it.moneyness.equals("ATM", ignoreCase = true) }?.strike
                                     ?: raw.filter { it.strike > 0 }.map { it.strike }.distinct().sorted().let { list ->
@@ -243,7 +243,7 @@ private fun ProsperityDownloaderScreen() {
                     OutlinedTextField(fromDate, { fromDate = it }, label = { Text("From date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(toDate, { toDate = it }, label = { Text("To date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf("1min", "3min", "5min", "15min", "D").forEach { FilterChip(interval == it, { interval = it }, label = { Text(it) }) }
+                        listOf("1min", "3min", "5min", "10min", "15min", "30min", "60min", "D", "W").forEach { FilterChip(interval == it, { interval = it }, label = { Text(it) }) }
                     }
                     Text("Historical request is limited by Kotak's active-contract and interval/date rules.", style = MaterialTheme.typography.bodySmall)
                     Button(enabled = session != null && contracts.isNotEmpty() && !busy, onClick = {
