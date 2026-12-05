@@ -11,7 +11,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 data class NeoSession(val baseUrl: String, val sessionToken: String, val sessionSid: String)
-data class OptionContract(val neoSymbol: String, val tradingSymbol: String, val optionType: String, val strike: Double, val ltp: Double, val high: Double, val low: Double)
+data class OptionContract(val neoSymbol: String, val tradingSymbol: String, val optionType: String, val strike: Double, val moneyness: String, val ltp: Double, val high: Double, val low: Double)
 
 class KotakNeoApi {
     private val client = OkHttpClient.Builder()
@@ -101,6 +101,7 @@ class KotakNeoApi {
                     tradingSymbol = inst.optString("symbol"),
                     optionType = inst.optString("optionType", fallbackType),
                     strike = inst.optString("strikePrice").toDoubleOrNull() ?: 0.0,
+                    moneyness = inst.optString("moneyness"),
                     ltp = quote.optString("ltp").toDoubleOrNull() ?: 0.0,
                     high = quote.optString("high").toDoubleOrNull() ?: 0.0,
                     low = quote.optString("low").toDoubleOrNull() ?: 0.0
