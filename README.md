@@ -4,7 +4,7 @@ Browser-based market monitoring app. This repository hosts the standalone Prospe
 
 ## Features
 - NIFTY and SENSEX selector, 1m/5m/15m monitoring.
-- Classic floor pivots P, R1-R5 and S1-S5 from previous-day H/L/C.
+- Automatic NIFTY and SENSEX spot pivots P, R1-R5 and S1-S5 from previous completed daily spot OHLC.
 - PDH, PDL, PWH and PWL reference levels.
 - Exact CE/PE contract symbol watchlist and separate option premium PDH/PDL inputs.
 - Completed-candle high-sweep and low-sweep rejection detection.
