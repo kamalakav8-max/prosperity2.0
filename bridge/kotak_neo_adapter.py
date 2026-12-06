@@ -271,9 +271,14 @@ def main():
     login_response = client.totp_login(mobile_number=mobile, ucc=ucc, totp=totp)
     login_data = login_response.get("data", {}) if isinstance(login_response, dict) else {}
     login_status = str(login_data.get("status") or login_response.get("status") or login_response.get("stat") or "").lower()
-    print(f"TOTP login response status: {login_status or 'not provided'}")
-    if login_status and login_status != "success":
-        raise SystemExit("Kotak TOTP login was not successful. Check the mobile number, UCC and current authenticator code; do not share them here.")
+    has_view_token = bool(login_data.get("token"))
+    has_view_sid = bool(login_data.get("sid"))
+    has_login_error = isinstance(login_response, dict) and bool(login_response.get("error") or login_response.get("Error") or login_response.get("Error Message"))
+    print(f"TOTP login status: {login_status or 'not provided'}")
+    print(f"TOTP login returned view token: {'yes' if has_view_token else 'no'}")
+    print(f"TOTP login returned session ID: {'yes' if has_view_sid else 'no'}")
+    if has_login_error or login_status != "success" or not has_view_token or not has_view_sid:
+        raise SystemExit("Kotak TOTP login did not produce a valid View session. MPIN validation was not attempted. Check the current TOTP, registered mobile number, UCC and Consumer Key locally; do not share them here.")
 
     validate_response = client.totp_validate(mpin=mpin)
     validate_data = validate_response.get("data", {}) if isinstance(validate_response, dict) else {}
