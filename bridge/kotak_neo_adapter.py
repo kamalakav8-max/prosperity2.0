@@ -294,5 +294,4 @@ if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
-        print("
-Prosperity Kotak adapter stopped.")
+        print("\nProsperity Kotak adapter stopped.")
