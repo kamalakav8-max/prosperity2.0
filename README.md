@@ -22,3 +22,17 @@ Send JSON like:
 `{"type":"candle","symbol":"NIFTY","timeframe":"5m","high":22518,"low":22470,"close":22488,"timestamp":"2026-11-21T10:05:00+05:30","levels":{"PDH":22500,"PWH":22600}}`
 
 This is a generic adapter, not a live Groww integration. Do not scrape private endpoints, extract session cookies or bypass access controls. Use only a data source you are authorized to access.
+
+## NIFTY historical option levels dashboard
+
+A separate Streamlit dashboard downloads the nearest-expiry NIFTY option chain, selects ATM ±20 strikes for CE and PE, retrieves daily historical candles from Kotak Neo, and calculates each contract's previous trading-day high/low (PDH/PDL) and previous completed-week high/low (PWH/PWL).
+
+Run locally on Windows:
+
+```powershell
+git pull
+python -m pip install -r requirements-dashboard.txt
+streamlit run historical_levels_dashboard.py
+```
+
+Enter your Kotak Neo Consumer Key in the dashboard sidebar. The key is not embedded in the source file. The dashboard exports `NIFTY_2WEEK_OPTION_LEVELS.csv`. Historical data is available only for active contracts with valid Neo symbols; expired contract history may not be available. The dashboard is separate from the signal-only live bridge and does not place orders.
