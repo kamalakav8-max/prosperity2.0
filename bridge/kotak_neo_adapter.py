@@ -281,6 +281,12 @@ def main():
             print(f"  {row['symbol']} · {row['side']} · strike {row['strike']}")
 
     levels_config = load_levels()
+    try:
+        from spot_pivots import refresh_spot_pivots
+        levels_config = refresh_spot_pivots(client, levels_config, LEVELS_FILE)
+    except Exception as exc:
+        print(f"WARNING: automatic spot pivot refresh could not run: {exc}", file=sys.stderr)
+        print("The adapter will continue with existing local levels; no pivot values are invented.", file=sys.stderr)
     asyncio.run(stream_market(client, chains, levels_config))
 
 
