@@ -138,7 +138,7 @@ def parse_chain(response: dict) -> tuple[list[dict], Any, float | None]:
     return contracts, expiry, atm
 
 
-def get_daily_candles(client: NeoAPI, neo_symbol: str, start: str, end: str) -> list:
+def get_daily_candles(client: NeoAPI, neo_symbol: str, start: str, end: str) -> tuple[list, str]:
     last_error = None
     for attempt in range(4):
         try:
@@ -153,7 +153,9 @@ def get_daily_candles(client: NeoAPI, neo_symbol: str, start: str, end: str) -> 
             fault = response.get("fault", {})
             if response.get("status") == "ERROR" or fault:
                 raise RuntimeError(str(fault or response))
-            return (response.get("data") or {}).get("candles", []) or []
+            candles = (response.get("data") or {}).get("candles", []) or []
+            api_status = str(response.get("status", "STATUS NOT PROVIDED"))
+            return candles, api_status
         except Exception as exc:
             last_error = exc
             message = str(exc).lower()
@@ -267,7 +269,7 @@ def run_download(key: str, count: int, days: int) -> tuple[pd.DataFrame, dict]:
     for index, contract in enumerate(contracts_to_fetch, start=1):
         status.write(f"Downloading {index}/{len(contracts_to_fetch)} · {contract['symbol']}")
         try:
-            candles = get_daily_candles(
+            candles, api_status = get_daily_candles(
                 client,
                 contract["neo_symbol"],
                 start_date.isoformat(),
@@ -284,6 +286,7 @@ def run_download(key: str, count: int, days: int) -> tuple[pd.DataFrame, dict]:
                 )
         except Exception as exc:
             candles = []
+            api_status = "EXCEPTION"
             values = {
                 "Previous trading day": None, "PDH": None, "PDL": None,
                 "PWH": None, "PWL": None, "Candles": 0, "Status": "API ERROR",
@@ -293,6 +296,8 @@ def run_download(key: str, count: int, days: int) -> tuple[pd.DataFrame, dict]:
         output_rows.append({
             "Expiry": contract["expiry"],
             "Symbol": contract["symbol"],
+            "Neo Symbol": contract["neo_symbol"],
+            "API Response": api_status,
             "Side": contract["side"],
             "Strike": contract["strike"],
             "ATM": atm,
