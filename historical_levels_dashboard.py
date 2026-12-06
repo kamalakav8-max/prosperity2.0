@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import io
 import time
+import zipfile
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -207,7 +209,7 @@ def levels_for_contract(candles: list, today: date, week_start: date, week_end: 
     }
 
 
-def run_download(key: str, count: int, days: int) -> tuple[pd.DataFrame, dict]:
+def run_download(key: str, count: int, days: int) -> tuple[pd.DataFrame, dict, dict]:
     client = NeoAPI(consumer_key=key, environment="prod")
 
     # Option-chain endpoint defaults to nearest expiry when expiry is omitted.
@@ -258,6 +260,7 @@ def run_download(key: str, count: int, days: int) -> tuple[pd.DataFrame, dict]:
         week_start = week_end - timedelta(days=6)
 
     output_rows = []
+    history_map = {}
     progress = st.progress(0, text="Preparing contract list...")
     status = st.empty()
     contracts_to_fetch = [
@@ -275,6 +278,7 @@ def run_download(key: str, count: int, days: int) -> tuple[pd.DataFrame, dict]:
                 start_date.isoformat(),
                 today.isoformat(),
             )
+            history_map[(contract["side"], contract["strike"])] = candles
             values = levels_for_contract(candles, today, week_start, week_end)
             if candles:
                 error_text = ""
@@ -286,6 +290,7 @@ def run_download(key: str, count: int, days: int) -> tuple[pd.DataFrame, dict]:
                 )
         except Exception as exc:
             candles = []
+            history_map[(contract["side"], contract["strike"])] = []
             api_status = "EXCEPTION"
             values = {
                 "Previous trading day": None, "PDH": None, "PDL": None,
@@ -320,13 +325,157 @@ def run_download(key: str, count: int, days: int) -> tuple[pd.DataFrame, dict]:
         "week_start": week_start.isoformat(),
         "week_end": week_end.isoformat(),
     }
-    return frame, meta
+    return frame, meta, history_map
+
+
+def parse_bhavcopy_upload(uploaded_files: list) -> tuple[pd.DataFrame, int]:
+    """Read one or more NSE F&O UDiFF CSV/ZIP files and retain traded NIFTY options."""
+    required = {
+        "TradDt", "TckrSymb", "XpryDt", "StrkPric", "OptnTp",
+        "OpnPric", "HghPric", "LwPric", "ClsPric", "TtlTradgVol",
+    }
+    frames = []
+    for uploaded in uploaded_files:
+        raw = uploaded.getvalue()
+        if uploaded.name.lower().endswith(".zip"):
+            with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                csv_names = [name for name in archive.namelist() if name.lower().endswith(".csv")]
+                for name in csv_names:
+                    frames.append(pd.read_csv(archive.open(name)))
+        else:
+            frames.append(pd.read_csv(io.BytesIO(raw)))
+
+    if not frames:
+        return pd.DataFrame(), 0
+
+    source = pd.concat(frames, ignore_index=True)
+    missing_columns = required - set(source.columns)
+    if missing_columns:
+        raise ValueError("This does not look like an NSE F&O UDiFF Bhavcopy. Missing columns: " + ", ".join(sorted(missing_columns)))
+
+    data = source[source["TckrSymb"].astype(str).str.upper().eq("NIFTY")].copy()
+    data["Side"] = data["OptnTp"].astype(str).str.upper()
+    data = data[data["Side"].isin(["CE", "PE"])].copy()
+    data["Expiry"] = pd.to_datetime(data["XpryDt"], errors="coerce").dt.date.astype("string")
+    data["Trade date"] = pd.to_datetime(data["TradDt"], errors="coerce").dt.date.astype("string")
+    data["Strike"] = pd.to_numeric(data["StrkPric"], errors="coerce")
+    for col in ["OpnPric", "HghPric", "LwPric", "ClsPric", "TtlTradgVol"]:
+        data[col] = pd.to_numeric(data[col], errors="coerce").fillna(0)
+
+    # Ignore records with no traded volume or unusable high/low values.
+    rejected = int(((data["TtlTradgVol"] <= 0) | (data["HghPric"] <= 0) | (data["LwPric"] <= 0)).sum())
+    data = data[
+        (data["TtlTradgVol"] > 0)
+        & (data["HghPric"] > 0)
+        & (data["LwPric"] > 0)
+        & data["Strike"].notna()
+        & data["Expiry"].notna()
+        & data["Trade date"].notna()
+    ].copy()
+
+    result = data.rename(columns={
+        "OpnPric": "NSE Open", "HghPric": "NSE High",
+        "LwPric": "NSE Low", "ClsPric": "NSE Close",
+        "TtlTradgVol": "NSE Volume", "FinInstrmNm": "NSE Symbol",
+    })
+    keep = ["Trade date", "Expiry", "Side", "Strike", "NSE Open", "NSE High", "NSE Low", "NSE Close", "NSE Volume"]
+    if "NSE Symbol" in result.columns:
+        keep.append("NSE Symbol")
+    result = result[keep].drop_duplicates(["Trade date", "Expiry", "Side", "Strike"], keep="last")
+    return result, rejected
+
+
+def apply_bhavcopy_fallback(frame: pd.DataFrame, meta: dict, history_map: dict, bhavcopy: pd.DataFrame) -> pd.DataFrame:
+    """Merge NSE daily OHLC behind Kotak data; Kotak wins when both have the same contract/date."""
+    if frame.empty or bhavcopy.empty:
+        return frame
+
+    merged = frame.copy()
+    today = date.fromisoformat(meta["to_date"])
+    week_start = date.fromisoformat(meta["week_start"])
+    week_end = date.fromisoformat(meta["week_end"])
+
+    for idx, row in merged.iterrows():
+        expiry = str(row["Expiry"])[:10]
+        matched = bhavcopy[
+            (bhavcopy["Expiry"].astype(str) == expiry)
+            & (bhavcopy["Side"] == row["Side"])
+            & (pd.to_numeric(bhavcopy["Strike"], errors="coerce") == float(row["Strike"]))
+        ]
+        kotak_rows = []
+        for candle in history_map.get((row["Side"], float(row["Strike"])), []):
+            if not isinstance(candle, (list, tuple)) or len(candle) < 5:
+                continue
+            try:
+                day = date.fromisoformat(str(candle[0])[:10])
+                kotak_rows.append([day.isoformat(), float(candle[1]), float(candle[2]), float(candle[3]), float(candle[4]), 0])
+            except (TypeError, ValueError):
+                continue
+
+        kotak_dates = {item[0] for item in kotak_rows}
+        nse_rows = []
+        for _, item in matched.iterrows():
+            day = str(item["Trade date"])[:10]
+            if day in kotak_dates:
+                continue
+            nse_rows.append([
+                day, float(item["NSE Open"]), float(item["NSE High"]),
+                float(item["NSE Low"]), float(item["NSE Close"]), float(item["NSE Volume"]),
+            ])
+
+        combined_by_date = {item[0]: item for item in kotak_rows}
+        for item in nse_rows:
+            combined_by_date.setdefault(item[0], item)
+        combined = [combined_by_date[key] for key in sorted(combined_by_date)]
+
+        values = levels_for_contract(combined, today, week_start, week_end)
+        merged.at[idx, "Previous trading day"] = values["Previous trading day"]
+        for col in ["PDH", "PDL", "PWH", "PWL", "Candles", "Status"]:
+            merged.at[idx, col] = values[col]
+        merged.at[idx, "Kotak Candles"] = len(kotak_rows)
+        merged.at[idx, "NSE Candles"] = len(nse_rows)
+        if nse_rows and kotak_rows:
+            merged.at[idx, "Data Source"] = "Kotak Neo + NSE fallback"
+        elif nse_rows:
+            merged.at[idx, "Data Source"] = "NSE Bhavcopy"
+        elif kotak_rows:
+            merged.at[idx, "Data Source"] = "Kotak Neo"
+        else:
+            merged.at[idx, "Data Source"] = "No data"
+
+        if values["Status"] == "OK":
+            merged.at[idx, "Error"] = ""
+        elif not matched.empty:
+            merged.at[idx, "Error"] = "No traded NSE OHLC row for this contract/date range; Kotak also returned no usable candles."
+    return merged
 
 
 if "levels_df" not in st.session_state:
     st.session_state.levels_df = None
 if "levels_meta" not in st.session_state:
     st.session_state.levels_meta = None
+if "history_map" not in st.session_state:
+    st.session_state.history_map = {}
+
+st.divider()
+st.subheader("Manual NSE Bhavcopy upload")
+st.caption("Upload one or more NSE F&O UDiFF Bhavcopy ZIP or CSV files. Matching NIFTY expiry/strike/CE-PE daily OHLC rows will fill dates missing from Kotak. Kotak values are kept when both sources contain the same contract/date.")
+uploaded_bhavcopies = st.file_uploader(
+    "Upload NSE F&O Bhavcopy files",
+    type=["zip", "csv"],
+    accept_multiple_files=True,
+    help="You can select several daily ZIP/CSV files together to build the two-week history.",
+)
+if uploaded_bhavcopies:
+    try:
+        uploaded_df, rejected_rows = parse_bhavcopy_upload(uploaded_bhavcopies)
+        st.session_state.bhavcopy_df = uploaded_df
+        st.success(f"Read {len(uploaded_df):,} traded NIFTY option contract-days from {len(uploaded_bhavcopies)} file(s). Ignored {rejected_rows:,} zero-volume or unusable OHLC rows.")
+    except Exception as exc:
+        st.session_state.bhavcopy_df = pd.DataFrame()
+        st.error(f"Bhavcopy could not be read: {exc}")
+elif "bhavcopy_df" not in st.session_state:
+    st.session_state.bhavcopy_df = pd.DataFrame()
 
 col_a, col_b = st.columns([1, 2])
 with col_a:
@@ -344,15 +493,19 @@ if run_button:
     else:
         try:
             with st.spinner("Connecting to Kotak Neo and fetching historical candles..."):
-                frame, meta = run_download(consumer_key, chain_count, lookback_days)
+                frame, meta, history_map = run_download(consumer_key, chain_count, lookback_days)
             st.session_state.levels_df = frame
             st.session_state.levels_meta = meta
+            st.session_state.history_map = history_map
             st.success("Download completed. Review the contract status column for any missing history.")
         except Exception as exc:
             st.error(f"Download could not be completed: {exc}")
 
 frame = st.session_state.levels_df
 meta = st.session_state.levels_meta
+if frame is not None and meta is not None and not st.session_state.bhavcopy_df.empty:
+    frame = apply_bhavcopy_fallback(frame, meta, st.session_state.history_map, st.session_state.bhavcopy_df)
+    st.session_state.levels_df = frame
 
 if frame is not None and meta is not None:
     st.divider()
@@ -363,6 +516,9 @@ if frame is not None and meta is not None:
     c3.metric("Contracts", len(frame))
     ok_count = int((frame["Status"] == "OK").sum())
     c4.metric("Contracts with history", f"{ok_count}/{len(frame)}")
+    if "NSE Candles" in frame.columns:
+        nse_filled = int((pd.to_numeric(frame["NSE Candles"], errors="coerce").fillna(0) > 0).sum())
+        st.metric("Contracts supplemented by NSE", f"{nse_filled}/{len(frame)}")
 
     st.caption(
         f"Expiry: {meta['expiry']} · Historical window: {meta['from_date']} to {meta['to_date']} · "
@@ -386,7 +542,7 @@ if frame is not None and meta is not None:
         file_name="NIFTY_2WEEK_OPTION_LEVELS.csv",
         mime="text/csv",
     )
-    st.caption("PDH/PDL = previous trading session high/low. PWH/PWL = previous completed trading week's high/low. NO DATA means Kotak returned zero candle rows; check the Error column for details.")
+    st.caption("PDH/PDL = previous trading session high/low. PWH/PWL = previous completed trading week's high/low. NSE Bhavcopy fills only missing contract-days; same-date Kotak candles take priority. Upload multiple daily Bhavcopies to build a fuller two-week history.")
 else:
     st.divider()
     st.subheader("Dashboard preview")
