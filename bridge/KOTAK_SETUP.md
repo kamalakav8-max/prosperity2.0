@@ -31,6 +31,19 @@ notepad .\levels.json
 
 Enter verified previous-day and previous-week levels. If PDH, PDL and PDC are provided, the adapter calculates classic floor pivots P, R1–R5 and S1–S5. For option contracts, use the exact trading symbol returned by Kotak and enter that contract's own premium levels. Never copy index levels onto option premiums.
 
+## Automatic NIFTY and SENSEX spot pivots
+
+At adapter startup, Prosperity requests daily historical candles for the cash indices and calculates pivots from the latest candle dated before today. Defaults are `nse_cm|Nifty 50` and `bse_cm|SENSEX`. The previous session's OHLC, source symbol, calculation timestamp and P/R1-R5/S1-S5 values are saved in the private local `levels.json`. These are spot-index levels, never option-premium levels.
+
+If Kotak does not return historical candles for either index symbol, the adapter prints a warning and preserves existing levels. It does not substitute live LTP or invent OHLC. If your Neo backend requires numeric index tokens, set the exact values from the current Kotak scrip master before starting:
+
+~~~powershell
+$env:PROSPERITY_NIFTY_HISTORICAL_NEOSYMBOL = "nse_cm|YOUR_NIFTY_INDEX_TOKEN"
+$env:PROSPERITY_SENSEX_HISTORICAL_NEOSYMBOL = "bse_cm|YOUR_SENSEX_INDEX_TOKEN"
+~~~
+
+The Kotak SDK documents daily interval `D` and positional candle rows `[timestamp, open, high, low, close, ...]`. Historical index-symbol support must be verified from the adapter startup output before relying on these levels.
+
 ## Start the local bridge
 PowerShell window 1:
 ~~~powershell
