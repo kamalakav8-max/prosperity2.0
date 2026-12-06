@@ -274,7 +274,14 @@ def run_download(key: str, count: int, days: int) -> tuple[pd.DataFrame, dict]:
                 today.isoformat(),
             )
             values = levels_for_contract(candles, today, week_start, week_end)
-            error_text = ""
+            if candles:
+                error_text = ""
+            else:
+                error_text = (
+                    "Kotak returned an empty candles array (no historical rows for this contract "
+                    "and date range); this was not a Python/API exception. Check Kotak history "
+                    "availability and whether this option had recorded trades."
+                )
         except Exception as exc:
             candles = []
             values = {
@@ -374,7 +381,7 @@ if frame is not None and meta is not None:
         file_name="NIFTY_2WEEK_OPTION_LEVELS.csv",
         mime="text/csv",
     )
-    st.caption("PDH/PDL = previous trading session high/low. PWH/PWL = previous completed trading week's high/low.")
+    st.caption("PDH/PDL = previous trading session high/low. PWH/PWL = previous completed trading week's high/low. NO DATA means Kotak returned zero candle rows; check the Error column for details.")
 else:
     st.divider()
     st.subheader("Dashboard preview")
