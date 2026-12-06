@@ -38,11 +38,7 @@ with st.sidebar:
     )
     st.divider()
     st.header("Contract selection")
-    expiry_mode = st.radio(
-        "Expiry",
-        ["Nearest available expiry", "Choose expiry from option chain"],
-        index=0,
-    )
+    st.caption("Expiry: nearest available NIFTY expiry returned by Kotak Neo.")
     chain_count = st.selectbox(
         "Option-chain strikes per side",
         [50, 60, 70, 80],
