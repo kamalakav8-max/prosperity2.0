@@ -268,9 +268,22 @@ def main():
 
     client = NeoAPI(consumer_key=consumer_key, environment="prod")
     print("Authenticating with Kotak Neo...")
-    client.totp_login(mobile_number=mobile, ucc=ucc, totp=totp)
-    client.totp_validate(mpin=mpin)
-    print("Authentication completed.")
+    login_response = client.totp_login(mobile_number=mobile, ucc=ucc, totp=totp)
+    login_data = login_response.get("data", {}) if isinstance(login_response, dict) else {}
+    login_status = str(login_data.get("status") or login_response.get("status") or login_response.get("stat") or "").lower()
+    print(f"TOTP login response status: {login_status or 'not provided'}")
+    if login_status and login_status != "success":
+        raise SystemExit("Kotak TOTP login was not successful. Check the mobile number, UCC and current authenticator code; do not share them here.")
+
+    validate_response = client.totp_validate(mpin=mpin)
+    validate_data = validate_response.get("data", {}) if isinstance(validate_response, dict) else {}
+    validate_status = str(validate_data.get("status") or validate_response.get("status") or validate_response.get("stat") or "").lower()
+    print(f"MPIN validation response status: {validate_status or 'not provided'}")
+    if validate_status and validate_status != "success":
+        raise SystemExit("Kotak MPIN validation was not successful. Check your MPIN locally; do not share it here.")
+    if not validate_status:
+        raise SystemExit("Kotak did not return a recognizable MPIN validation status. Authentication cannot be confirmed, so the live feed was not started.")
+    print("Authentication completed successfully.")
 
     chains = []
     for underlying, exchange in (("NIFTY", "nse_fo"), ("SENSEX", "bse_fo")):
